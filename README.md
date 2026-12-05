@@ -8,7 +8,7 @@ SSH Drive is a small tray app on top of [SSHFS-Win](https://github.com/winfsp/ss
 It watches each server and mounts it when it comes up, unmounts it when it goes away,
 and remounts it if the connection drops. No more remounting by hand after a reboot.
 
-![Demo: add a server, open it in Explorer, search it with Everything](docs/screenshots/demo.gif)
+![Demo: add a server, browse it in Explorer, search it with Everything, open an SSH terminal and the log](docs/screenshots/demo.gif)
 
 ![Main window](docs/screenshots/main.png)
 
