@@ -1,0 +1,10 @@
+{
+  "intervalSec": 5,
+  "connections": [
+    { "name": "home-nas", "host": "nas.local", "port": 22, "user": "admin", "auth": "password", "passwordEnc": "", "keyFile": "", "folder": "/volume1/share", "drive": "N:", "extraOptions": "", "enabled": true },
+    { "name": "raspberry-pi", "host": "192.168.0.50", "port": 22, "user": "pi", "auth": "password", "passwordEnc": "", "keyFile": "", "folder": "", "drive": "P:", "extraOptions": "", "enabled": true },
+    { "name": "dev-board", "host": "10.0.0.20", "port": 22, "user": "root", "auth": "password", "passwordEnc": "", "keyFile": "", "folder": "/opt/app", "drive": "R:", "extraOptions": "", "enabled": true },
+    { "name": "test-vm", "host": "10.0.0.31", "port": 2222, "user": "dev", "auth": "password", "passwordEnc": "", "keyFile": "", "folder": "", "drive": "T:", "extraOptions": "", "enabled": false },
+    { "name": "web-server", "host": "example.com", "port": 22, "user": "deploy", "auth": "password", "passwordEnc": "", "keyFile": "", "folder": "/var/www", "drive": "W:", "extraOptions": "", "enabled": true }
+  ]
+}

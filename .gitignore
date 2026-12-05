@@ -1,0 +1,4 @@
+build/
+redist/
+*.exe
+*.msi
