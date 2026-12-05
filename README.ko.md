@@ -1,5 +1,7 @@
 # SSH Drive
 
+[English](README.md) | 한국어
+
 SSH 서버를 Windows 드라이브로 붙여 두고, 끊기면 스스로 다시 붙이는 트레이 프로그램입니다.
 
 [SSHFS-Win](https://github.com/winfsp/sshfs-win) 위에서 동작합니다. 서버마다 몇 초 간격으로 상태를 확인해서,
@@ -7,6 +9,30 @@ SSH 서버를 Windows 드라이브로 붙여 두고, 끊기면 스스로 다시 
 서버를 재부팅할 때마다 손으로 다시 연결하던 일을 없애려고 만들었습니다.
 
 ![연결 관리 창](docs/screenshots/main.png)
+
+화면 문구는 영어입니다.
+
+## 원격 서버를 내 PC 폴더처럼
+
+연결되면 서버가 탐색기의 드라이브 하나가 됩니다. 별도의 SFTP 프로그램 없이, 내려받고 올리는 과정 없이
+어떤 Windows 프로그램으로든 파일을 열고, 고치고, 복사하고, 끌어다 놓을 수 있습니다.
+
+![탐색기에서 S: 드라이브로 보이는 원격 서버](docs/screenshots/explorer.png)
+
+## Everything 으로 원격 파일까지 바로 검색
+
+드라이브 문자로 붙어 있으니 [Everything](https://www.voidtools.com/) 이 색인할 수 있습니다.
+한 번 등록해 두면 서버의 파일이 내 PC 파일과 함께 Everything 즉시 검색에 나옵니다.
+
+![SSH 서버의 파일을 검색하는 Everything](docs/screenshots/everything.png)
+
+Everything 설정 방법:
+
+1. **Tools → Options → Indexes → Folders → Add...** 에서 SSH Drive 드라이브 문자(예: `S:\`)를 고릅니다
+2. 다시 읽는 주기를 고릅니다 (예: 매일, 자주 바뀌는 서버면 매시간)
+
+> 원격 `/` 전체를 붙였다면 드라이브 전체 대신 필요한 폴더만(예: `S:\home`, `S:\var\www`) 추가하세요.
+> `/proc`, `/sys` 까지 훑지 않게 하기 위해서입니다.
 
 ## 기능
 
@@ -46,7 +72,7 @@ SSH 서버를 Windows 드라이브로 붙여 두고, 끊기면 스스로 다시 
 > 설치 파일에 코드 서명이 없어 SmartScreen 경고가 뜰 수 있습니다.
 > **추가 정보 → 실행** 을 누르거나, 아래 방법으로 직접 빌드하세요.
 
-Windows 10, 11 (Windows 11 에서 확인). .NET Framework 4.8 은 Windows 에 기본으로 들어 있습니다.
+Windows 10, 11 (깨끗한 Windows 11 VM 에서 설치, 연결, 탐색기, Everything 까지 확인). .NET Framework 4.8 은 Windows 에 기본으로 들어 있습니다.
 
 제거는 **설정 → 앱 → SSH Drive**. WinFsp 와 SSHFS-Win 은 남으니 필요 없으면 같은 곳에서 따로 제거하세요.
 

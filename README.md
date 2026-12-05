@@ -1,5 +1,7 @@
 # SSH Drive
 
+English | [한국어](README.ko.md)
+
 Mount SSH servers as Windows drive letters — and keep them mounted.
 
 SSH Drive is a small tray app on top of [SSHFS-Win](https://github.com/winfsp/sshfs-win).
@@ -8,7 +10,28 @@ and remounts it if the connection drops. No more remounting by hand after a rebo
 
 ![Main window](docs/screenshots/main.png)
 
-> The UI is currently in Korean. English UI is planned.
+## Use a remote server like a local folder
+
+Once connected, the server is just another drive in Explorer. Open, edit, copy and drag files
+with any Windows app — no separate SFTP client, no download/upload step.
+
+![Remote server as drive S: in Explorer](docs/screenshots/explorer.png)
+
+## Search remote files instantly with Everything
+
+Because the server is a drive letter, [Everything](https://www.voidtools.com/) can index it.
+Add the drive once and every file on the server shows up in Everything's instant search,
+right next to your local files.
+
+![Everything searching files on the SSH server](docs/screenshots/everything.png)
+
+How to set it up in Everything:
+
+1. **Tools → Options → Indexes → Folders → Add...** and pick the SSH Drive letter (for example `S:\`)
+2. Choose a rescan schedule (for example every day, or every hour for busy servers)
+
+> Tip: if you mounted the remote root `/`, add only the folders you need (for example `S:\home`, `S:\var\www`)
+> instead of the whole drive, so Everything does not crawl `/proc` or `/sys`.
 
 ## Features
 
@@ -48,7 +71,7 @@ Download `SshDriveSetup.exe` from [Releases](../../releases) and run it.
 > The installer is not code-signed, so Windows SmartScreen may warn.
 > Click **More info → Run anyway**, or build it yourself (below).
 
-Requirements: Windows 10 or 11 (tested on Windows 11). .NET Framework 4.8 is built into Windows.
+Requirements: Windows 10 or 11 (tested on a clean Windows 11 VM: install, mount, Explorer, Everything). .NET Framework 4.8 is built into Windows.
 
 Uninstall from **Settings → Apps → SSH Drive**. WinFsp and SSHFS-Win stay installed; remove them there too if you no longer need them.
 

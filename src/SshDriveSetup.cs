@@ -9,14 +9,14 @@ using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("SSH Drive 설치")]
+[assembly: AssemblyTitle("SSH Drive Setup")]
 [assembly: AssemblyProduct("SSH Drive")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
 static class Setup
 {
-    const string Title = "SSH Drive 설치";
+    const string Title = "SSH Drive Setup";
     const string Sshfs = @"C:\Program Files\SSHFS-Win\bin\sshfs.exe";
 
     static bool HasWinFsp()
@@ -59,9 +59,9 @@ static class Setup
 
         if (!quiet)
         {
-            string msg = "SSH Drive 를 " + (upgrade ? "업데이트" : "설치") + "합니다.\n\n위치: " + dir;
+            string msg = (upgrade ? "Update" : "Install") + " SSH Drive.\n\nLocation: " + dir;
             if (needFsp || needSshfs)
-                msg += "\n\n필수 구성요소도 함께 설치합니다 (관리자 권한 확인 창이 한 번 뜹니다):"
+                msg += "\n\nRequired components will also be installed (you will see one administrator prompt):"
                      + (needFsp ? "\n  - WinFsp" : "") + (needSshfs ? "\n  - SSHFS-Win" : "");
             if (MessageBox.Show(msg, Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return 1;
         }
@@ -79,13 +79,13 @@ static class Setup
                 try { using (Process p = Process.Start(psi)) p.WaitForExit(); }
                 catch (System.ComponentModel.Win32Exception)
                 {
-                    MessageBox.Show("관리자 권한 확인이 취소되어 필수 구성요소를 설치하지 못했습니다.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("The administrator prompt was canceled, so the required components were not installed.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 2;
                 }
                 finally { try { Directory.Delete(tmp, true); } catch { } }
                 if (!File.Exists(Sshfs))
                 {
-                    MessageBox.Show("SSHFS-Win 설치를 확인하지 못했습니다. 다시 실행해 보세요.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Could not confirm the SSHFS-Win installation. Please run setup again.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 3;
                 }
             }
@@ -110,7 +110,7 @@ static class Setup
         }
         catch (Exception ex)
         {
-            if (!quiet) MessageBox.Show("설치 중 오류가 발생했습니다:\n" + ex.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!quiet) MessageBox.Show("Setup failed:\n" + ex.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             else Console.Error.WriteLine(ex);
             return 4;
         }

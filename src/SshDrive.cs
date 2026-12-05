@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SSH Drive")]
 [assembly: AssemblyProduct("SSH Drive")]
-[assembly: AssemblyDescription("SSH 서버를 Windows 드라이브로 자동 연결")]
+[assembly: AssemblyDescription("Mount SSH servers as Windows drives and keep them connected")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
@@ -46,13 +46,13 @@ static class Json
                 Ws(s, ref i);
                 string k = Str(s, ref i);
                 Ws(s, ref i);
-                if (s[i] != ':') throw new FormatException("JSON ':' 누락");
+                if (s[i] != ':') throw new FormatException("JSON: missing ':'");
                 i++;
                 d[k] = Val(s, ref i);
                 Ws(s, ref i);
                 if (s[i] == ',') { i++; continue; }
                 if (s[i] == '}') { i++; return d; }
-                throw new FormatException("JSON 객체 형식 오류");
+                throw new FormatException("JSON: bad object");
             }
         }
         if (c == '[')
@@ -67,7 +67,7 @@ static class Json
                 Ws(s, ref i);
                 if (s[i] == ',') { i++; continue; }
                 if (s[i] == ']') { i++; return l; }
-                throw new FormatException("JSON 배열 형식 오류");
+                throw new FormatException("JSON: bad array");
             }
         }
         if (c == '"') return Str(s, ref i);
@@ -76,13 +76,13 @@ static class Json
         if (string.CompareOrdinal(s, i, "null", 0, 4) == 0) { i += 4; return null; }
         int st = i;
         while (i < s.Length && "+-0123456789.eE".IndexOf(s[i]) >= 0) i++;
-        if (i == st) throw new FormatException("JSON 값 형식 오류");
+        if (i == st) throw new FormatException("JSON: bad value");
         return double.Parse(s.Substring(st, i - st), CultureInfo.InvariantCulture);
     }
 
     static string Str(string s, ref int i)
     {
-        if (s[i] != '"') throw new FormatException("JSON 문자열 형식 오류");
+        if (s[i] != '"') throw new FormatException("JSON: bad string");
         i++;
         var sb = new StringBuilder();
         while (true)
@@ -184,11 +184,11 @@ static class Core
     {
         switch (state)
         {
-            case "connected": return "연결됨";
-            case "connecting": return "연결 중";
-            case "offline": return "응답 없음";
-            case "error": return "오류";
-            case "paused": return "사용 안 함";
+            case "connected": return "Connected";
+            case "connecting": return "Connecting";
+            case "offline": return "Offline";
+            case "error": return "Error";
+            case "paused": return "Disabled";
         }
         return state;
     }
@@ -302,7 +302,7 @@ static class Core
                 }
             }
         }
-        catch (Exception ex) { Log("connections.json 읽기 실패: " + ex.Message); cfgStamp = stamp; return; }
+        catch (Exception ex) { Log("Failed to read connections.json: " + ex.Message); cfgStamp = stamp; return; }
         if (migrated) SaveConns(list);
         cfgStamp = File.GetLastWriteTimeUtc(CfgPath);
 
@@ -311,23 +311,23 @@ static class Core
         foreach (Conn c in list)
         {
             if (c.Drive.Length != 2 || c.Drive[1] != ':' || c.Drive[0] < 'A' || c.Drive[0] > 'Z' || !seen.Add(c.Drive))
-            { Log("잘못되었거나 중복된 드라이브 문자 무시: " + c.Name + " '" + c.Drive + "'"); continue; }
+            { Log("Ignored invalid or duplicate drive letter: " + c.Name + " '" + c.Drive + "'"); continue; }
             names.Add(c.Drive + " " + c.User + "@" + c.Host);
             Mount m;
             if (Mounts.TryGetValue(c.Drive, out m))
             {
                 if (m.Cfg.Sig() != c.Sig())
                 {
-                    StopMount(m, "설정 변경");
+                    StopMount(m, "settings changed");
                     m.Cfg = c; m.Paused = false; m.RetryAt = DateTime.MinValue;
-                    SetState(m, "offline", "설정 변경");
+                    SetState(m, "offline", "settings changed");
                 }
             }
             else { m = new Mount(); m.Cfg = c; Mounts[c.Drive] = m; }
         }
         foreach (string k in new List<string>(Mounts.Keys))
-            if (!seen.Contains(k)) { StopMount(Mounts[k], "설정에서 삭제"); Mounts.Remove(k); }
-        Log("설정 로드: " + (names.Count > 0 ? string.Join(", ", names.ToArray()) : "(연결 없음)"));
+            if (!seen.Contains(k)) { StopMount(Mounts[k], "removed from settings"); Mounts.Remove(k); }
+        Log("Settings loaded: " + (names.Count > 0 ? string.Join(", ", names.ToArray()) : "(no connections)"));
     }
 
     public static void SetState(Mount m, string state, string detail)
@@ -359,7 +359,7 @@ static class Core
             {
                 if (!m.Proc.HasExited)
                 {
-                    Log("[" + m.Cfg.Drive + " " + m.Cfg.Name + "] 해제: " + why + " (pid " + m.Proc.Id + ")");
+                    Log("[" + m.Cfg.Drive + " " + m.Cfg.Name + "] Unmount: " + why + " (pid " + m.Proc.Id + ")");
                     KillTree(m.Proc.Id);
                     m.Proc.WaitForExit(3000);
                 }
@@ -381,7 +381,7 @@ static class Core
         string bin = SshfsBin;
         if (!File.Exists(bin))
         {
-            SetState(m, "error", "sshfs.exe 없음 - SshDriveSetup.exe 로 설치하거나 WinFsp 와 SSHFS-Win 을 먼저 설치하세요");
+            SetState(m, "error", "sshfs.exe not found - run SshDriveSetup.exe or install WinFsp and SSHFS-Win first");
             m.RetryAt = DateTime.Now.AddSeconds(60); return;
         }
         var slug = new StringBuilder();
@@ -422,7 +422,7 @@ static class Core
         }
         catch (Exception ex)
         {
-            SetState(m, "error", "sshfs 실행 실패: " + ex.Message);
+            SetState(m, "error", "Failed to start sshfs: " + ex.Message);
             m.RetryAt = DateTime.Now.AddSeconds(30);
         }
     }
@@ -439,12 +439,12 @@ static class Core
             keep.Add(l);
         }
         txt = keep.Count == 0 ? "" : keep.Count == 1 ? keep[0] : keep[keep.Count - 2] + " / " + keep[keep.Count - 1];
-        if (txt.Contains("Permission denied")) return "인증 실패 (사용자 이름·비밀번호·키 확인)";
-        if (txt.Contains("UNPROTECTED PRIVATE KEY") || txt.Contains("bad permissions")) return "키 파일 권한이 너무 넓음";
-        if (txt.Contains("No such file or directory")) return "경로 없음: " + txt;
-        if (txt.Contains("mount point in use")) return "드라이브 문자 사용 중";
+        if (txt.Contains("Permission denied")) return "Authentication failed (check user, password or key)";
+        if (txt.Contains("UNPROTECTED PRIVATE KEY") || txt.Contains("bad permissions")) return "Key file permissions are too open";
+        if (txt.Contains("No such file or directory")) return "Path not found: " + txt;
+        if (txt.Contains("mount point in use")) return "Drive letter in use";
         if (txt.Length > 0) return txt;
-        try { return "exit " + m.Proc.ExitCode; } catch { return "종료됨"; }
+        try { return "exit " + m.Proc.ExitCode; } catch { return "exited"; }
     }
 
     static async Task<bool> Probe(string host, int port)
@@ -487,7 +487,7 @@ static class Core
             Conn d = m.Cfg;
             if (!d.Enabled || m.Paused)
             {
-                if (m.Proc != null) StopMount(m, "사용 안 함");
+                if (m.Proc != null) StopMount(m, "disabled");
                 SetState(m, "paused", ""); continue;
             }
             bool alive = false;
@@ -495,13 +495,13 @@ static class Core
             if (alive)
             {
                 m.Fail = up ? 0 : m.Fail + 1;
-                if (m.Fail >= 3) { StopMount(m, "서버 무응답"); SetState(m, "offline", "서버 무응답"); continue; }   // 약 15초
+                if (m.Fail >= 3) { StopMount(m, "server not responding"); SetState(m, "offline", "server not responding"); continue; }   // 약 15초
                 if (m.State == "connecting")
                 {
                     if (DriveExists(d.Drive)) SetState(m, "connected", "pid " + m.Proc.Id);
                     else if ((now - m.Since).TotalSeconds > 30)
                     {
-                        StopMount(m, "30초 내 마운트 안 됨"); SetState(m, "error", "마운트 시간 초과"); m.RetryAt = now.AddSeconds(20);
+                        StopMount(m, "not mounted within 30 s"); SetState(m, "error", "Mount timed out"); m.RetryAt = now.AddSeconds(20);
                     }
                 }
                 continue;
@@ -509,15 +509,15 @@ static class Core
             if (m.Proc != null)                                  // 방금 종료됨
             {
                 string why = ExitReason(m);
-                Log("[" + d.Drive + " " + d.Name + "] sshfs 종료: " + why);
+                Log("[" + d.Drive + " " + d.Name + "] sshfs exited: " + why);
                 bool was = m.State == "connected";
                 m.Proc.Dispose(); m.Proc = null; m.Err = null;
-                if (was) SetState(m, "offline", "연결 끊김");
+                if (was) SetState(m, "offline", "connection lost");
                 else { SetState(m, "error", why); m.RetryAt = now.AddSeconds(20); }
             }
-            if (!up) { if (m.State != "error") SetState(m, "offline", "응답 없음 (꺼짐 또는 네트워크)"); continue; }
+            if (!up) { if (m.State != "error") SetState(m, "offline", "No response (server off or network down)"); continue; }
             if (now < m.RetryAt) continue;
-            if (DriveExists(d.Drive)) { SetState(m, "error", d.Drive + " 를 다른 장치가 사용 중"); m.RetryAt = now.AddSeconds(30); continue; }
+            if (DriveExists(d.Drive)) { SetState(m, "error", d.Drive + " is used by another device"); m.RetryAt = now.AddSeconds(30); continue; }
             m.Fail = 0;
             StartMount(m);
         }
@@ -566,7 +566,7 @@ static class Core
                 try
                 {
                     using (Process p = Process.GetProcessById(pid))
-                        if (p.ProcessName.Equals("sshfs", StringComparison.OrdinalIgnoreCase)) { Log("남아 있던 sshfs 정리 pid " + pid); KillTree(pid); }
+                        if (p.ProcessName.Equals("sshfs", StringComparison.OrdinalIgnoreCase)) { Log("Cleaned up leftover sshfs pid " + pid); KillTree(pid); }
                 }
                 catch { }
             }
@@ -596,7 +596,7 @@ static class Core
                 if (value) k.SetValue("SshDrive", "\"" + Application.ExecutablePath + "\"");
                 else k.DeleteValue("SshDrive", false);
             }
-            Log(value ? "자동 실행 켬" : "자동 실행 끔");
+            Log(value ? "Start with Windows: on" : "Start with Windows: off");
         }
     }
 }
@@ -654,34 +654,34 @@ sealed class EditDialog : Form
         tbName = Text_(this.src.Name, 260); tbHost = Text_(this.src.Host, 260); tbPort = Text_(this.src.Port.ToString(), 70);
         tbUser = Text_(this.src.User, 260);
         cbAuth = new ComboBox(); cbAuth.DropDownStyle = ComboBoxStyle.DropDownList; cbAuth.Width = Ui.Px(160);
-        cbAuth.Items.AddRange(new object[] { "비밀번호", "키 파일" }); cbAuth.SelectedIndex = this.src.Auth == "key" ? 1 : 0;
+        cbAuth.Items.AddRange(new object[] { "Password", "Key file" }); cbAuth.SelectedIndex = this.src.Auth == "key" ? 1 : 0;
         tbPass = Text_("", 260); tbPass.UseSystemPasswordChar = true;
         tbKey = Text_(this.src.KeyFile, 260);
-        btKey = Ui.Btn("찾아보기");
+        btKey = Ui.Btn("Browse...");
         tbFolder = Text_(this.src.Folder, 260);
         cbDrive = new ComboBox(); cbDrive.DropDownStyle = ComboBoxStyle.DropDownList; cbDrive.Width = Ui.Px(70);
         foreach (string d in Core.FreeDrives(keepDrive)) cbDrive.Items.Add(d);
         if (keepDrive.Length > 0 && cbDrive.Items.Contains(keepDrive)) cbDrive.SelectedItem = keepDrive;
         else if (cbDrive.Items.Count > 0) cbDrive.SelectedIndex = 0;
         tbExtra = Text_(this.src.ExtraOptions, 260);
-        ckOn = new CheckBox(); ckOn.Text = "자동으로 연결 유지"; ckOn.AutoSize = true; ckOn.Checked = this.src.Enabled;
+        ckOn = new CheckBox(); ckOn.Text = "Keep connected automatically"; ckOn.AutoSize = true; ckOn.Checked = this.src.Enabled;
 
-        Row("이름", tbName, null);
-        Row("호스트 (IP 또는 도메인)", tbHost, null);
-        Row("포트", tbPort, null);
-        Row("사용자", tbUser, null);
-        Row("인증 방식", cbAuth, null);
-        Row(passwordOptional ? "비밀번호 (비우면 유지)" : "비밀번호", tbPass, null);
-        Row("키 파일", tbKey, btKey);
-        Row("원격 폴더 (비우면 홈)", tbFolder, null);
-        Row("드라이브", cbDrive, null);
-        Row("sshfs 추가 옵션", tbExtra, null);
+        Row("Name", tbName, null);
+        Row("Host (IP or domain)", tbHost, null);
+        Row("Port", tbPort, null);
+        Row("User", tbUser, null);
+        Row("Authentication", cbAuth, null);
+        Row(passwordOptional ? "Password (blank = keep)" : "Password", tbPass, null);
+        Row("Key file", tbKey, btKey);
+        Row("Remote folder (blank = home)", tbFolder, null);
+        Row("Drive", cbDrive, null);
+        Row("Extra sshfs options", tbExtra, null);
         Row("", ckOn, null);
 
         var bp = new FlowLayoutPanel(); bp.FlowDirection = FlowDirection.RightToLeft; bp.AutoSize = true; bp.Dock = DockStyle.Fill;
         bp.Margin = new Padding(0, Ui.Px(10), 0, 0);
-        Button cancel = Ui.Btn("취소"); cancel.DialogResult = DialogResult.Cancel;
-        Button ok = Ui.Btn("저장");
+        Button cancel = Ui.Btn("Cancel"); cancel.DialogResult = DialogResult.Cancel;
+        Button ok = Ui.Btn("Save");
         bp.Controls.Add(cancel); bp.Controls.Add(ok);
         t.Controls.Add(bp, 0, row); t.SetColumnSpan(bp, 3);
         AcceptButton = ok; CancelButton = cancel;
@@ -692,7 +692,7 @@ sealed class EditDialog : Form
         {
             using (var f = new OpenFileDialog())
             {
-                f.Title = "개인 키 파일 선택";
+                f.Title = "Select private key file";
                 f.InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
                 if (f.ShowDialog(this) == DialogResult.OK) tbKey.Text = f.FileName;
             }
@@ -719,13 +719,13 @@ sealed class EditDialog : Form
         bool key = cbAuth.SelectedIndex == 1;
         int port;
         string err = null, enc = src.PasswordEnc;
-        if (tbName.Text.Trim().Length == 0) err = "이름을 입력하세요.";
-        else if (tbHost.Text.Trim().Length == 0) err = "호스트를 입력하세요.";
-        else if (!int.TryParse(tbPort.Text, out port) || port < 1 || port > 65535) err = "포트는 1~65535 숫자입니다.";
-        else if (tbUser.Text.Trim().Length == 0) err = "사용자를 입력하세요.";
-        else if (key && !File.Exists(tbKey.Text.Trim())) err = "키 파일을 찾을 수 없습니다.";
-        else if (!key && tbPass.Text.Length == 0 && enc.Length == 0) err = "비밀번호를 입력하세요.";
-        else if (cbDrive.SelectedItem == null) err = "사용할 수 있는 드라이브 문자가 없습니다.";
+        if (tbName.Text.Trim().Length == 0) err = "Enter a name.";
+        else if (tbHost.Text.Trim().Length == 0) err = "Enter a host.";
+        else if (!int.TryParse(tbPort.Text, out port) || port < 1 || port > 65535) err = "Port must be a number from 1 to 65535.";
+        else if (tbUser.Text.Trim().Length == 0) err = "Enter a user.";
+        else if (key && !File.Exists(tbKey.Text.Trim())) err = "Key file not found.";
+        else if (!key && tbPass.Text.Length == 0 && enc.Length == 0) err = "Enter a password.";
+        else if (cbDrive.SelectedItem == null) err = "No free drive letter.";
         if (err != null) { MessageBox.Show(this, err, "SSH Drive", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         if (tbPass.Text.Length > 0) enc = Core.Protect(tbPass.Text);
         var c = new Conn();
@@ -754,20 +754,20 @@ sealed class LogForm : Form
 
     public LogForm()
     {
-        Text = "SSH Drive 로그"; Font = Ui.Font; Icon = Ui.AppIcon; StartPosition = FormStartPosition.CenterScreen;
+        Text = "SSH Drive Log"; Font = Ui.Font; Icon = Ui.AppIcon; StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(Ui.Px(900), Ui.Px(480)); KeyPreview = true;
         var top = new FlowLayoutPanel(); top.Dock = DockStyle.Top; top.AutoSize = true; top.WrapContents = false; top.Padding = new Padding(Ui.Px(6));
-        var lb = new Label(); lb.Text = "검색"; lb.AutoSize = true; lb.Margin = new Padding(Ui.Px(3), Ui.Px(7), Ui.Px(3), 0);
+        var lb = new Label(); lb.Text = "Search"; lb.AutoSize = true; lb.Margin = new Padding(Ui.Px(3), Ui.Px(7), Ui.Px(3), 0);
         find = new TextBox(); find.Width = Ui.Px(240);
-        bad = new CheckBox(); bad.Text = "문제만 보기"; bad.AutoSize = true; bad.Margin = new Padding(Ui.Px(14), Ui.Px(5), Ui.Px(3), 0);
-        follow = new CheckBox(); follow.Text = "새 로그 따라가기"; follow.AutoSize = true; follow.Checked = true; follow.Margin = new Padding(Ui.Px(10), Ui.Px(5), Ui.Px(3), 0);
-        Button copy = Ui.Btn("선택 복사"); copy.Margin = new Padding(Ui.Px(14), Ui.Px(1), Ui.Px(3), 0);
+        bad = new CheckBox(); bad.Text = "Problems only"; bad.AutoSize = true; bad.Margin = new Padding(Ui.Px(14), Ui.Px(5), Ui.Px(3), 0);
+        follow = new CheckBox(); follow.Text = "Follow new lines"; follow.AutoSize = true; follow.Checked = true; follow.Margin = new Padding(Ui.Px(10), Ui.Px(5), Ui.Px(3), 0);
+        Button copy = Ui.Btn("Copy selected"); copy.Margin = new Padding(Ui.Px(14), Ui.Px(1), Ui.Px(3), 0);
         count = new Label(); count.AutoSize = true; count.ForeColor = Color.Gray; count.Margin = new Padding(Ui.Px(14), Ui.Px(7), Ui.Px(3), 0);
         top.Controls.AddRange(new Control[] { lb, find, bad, follow, copy, count });
 
         lv = new ListView(); lv.View = View.Details; lv.FullRowSelect = true; lv.HideSelection = false; lv.Dock = DockStyle.Fill; lv.VirtualMode = true;
         lv.Font = new Font("Consolas", 9.5f);
-        lv.Columns.Add("시각", Ui.Px(160)); lv.Columns.Add("대상", Ui.Px(150)); lv.Columns.Add("내용", Ui.Px(560));
+        lv.Columns.Add("Time", Ui.Px(160)); lv.Columns.Add("Target", Ui.Px(150)); lv.Columns.Add("Message", Ui.Px(560));
         typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(lv, true, null);
         lv.RetrieveVirtualItem += delegate(object s, RetrieveVirtualItemEventArgs e)
         {
@@ -832,8 +832,8 @@ sealed class LogForm : Form
                 if (e > 0) { r.Target = r.Text.Substring(1, e - 1); r.Text = r.Text.Substring(e + 2); }
             }
             string m = r.Text;
-            r.Kind = m.StartsWith("====") ? 3 : m.Contains("→ 연결됨") ? 2
-                : (m.Contains("오류") || m.Contains("실패") || m.Contains("시간 초과") || m.Contains("sshfs 종료") || m.Contains("무응답") || m.Contains("끊김") || m.Contains("사용 중")) ? 1 : 0;
+            r.Kind = m.StartsWith("====") ? 3 : m.Contains("→ Connected") ? 2
+                : (m.Contains("Error") || m.Contains("Failed") || m.Contains("failed") || m.Contains("timed out") || m.Contains("sshfs exited") || m.Contains("not responding") || m.Contains("connection lost") || m.Contains("in use") || m.Contains("used by")) ? 1 : 0;
             all.Add(r);
         }
         return true;
@@ -852,7 +852,7 @@ sealed class LogForm : Form
         }
         lv.VirtualListSize = view.Count;
         lv.Invalidate();
-        count.Text = view.Count + " / " + all.Count + " 줄";
+        count.Text = view.Count + " / " + all.Count + " lines";
         if (follow.Checked && view.Count > 0) lv.EnsureVisible(view.Count - 1);
     }
 }
@@ -882,17 +882,17 @@ sealed class MainForm : Form
         ClientSize = new Size(Ui.Px(860), Ui.Px(340)); MinimumSize = new Size(Ui.Px(700), Ui.Px(240));
 
         lv = new ListView(); lv.View = View.Details; lv.FullRowSelect = true; lv.MultiSelect = false; lv.HideSelection = false; lv.Dock = DockStyle.Fill;
-        lv.Columns.Add("드라이브", Ui.Px(70)); lv.Columns.Add("이름", Ui.Px(160)); lv.Columns.Add("접속 대상", Ui.Px(250)); lv.Columns.Add("상태", Ui.Px(360));
+        lv.Columns.Add("Drive", Ui.Px(70)); lv.Columns.Add("Name", Ui.Px(160)); lv.Columns.Add("Target", Ui.Px(250)); lv.Columns.Add("Status", Ui.Px(360));
 
         var bar = new FlowLayoutPanel(); bar.Dock = DockStyle.Bottom; bar.AutoSize = true; bar.Padding = new Padding(Ui.Px(6));
-        Button btAdd = Ui.Btn("추가"); btEdit = Ui.Btn("편집"); btClone = Ui.Btn("복제"); btDel = Ui.Btn("삭제");
-        btRe = Ui.Btn("다시 연결"); btPause = Ui.Btn("연결 끊기"); btOpen = Ui.Btn("탐색기"); btTerm = Ui.Btn("SSH 터미널");
-        Button btLog = Ui.Btn("로그");
+        Button btAdd = Ui.Btn("Add"); btEdit = Ui.Btn("Edit"); btClone = Ui.Btn("Duplicate"); btDel = Ui.Btn("Delete");
+        btRe = Ui.Btn("Reconnect"); btPause = Ui.Btn("Disconnect"); btOpen = Ui.Btn("Explorer"); btTerm = Ui.Btn("SSH Terminal");
+        Button btLog = Ui.Btn("Log");
         btRe.Margin = new Padding(Ui.Px(14), Ui.Px(3), Ui.Px(3), Ui.Px(3)); btOpen.Margin = btRe.Margin; btLog.Margin = btRe.Margin;
         bar.Controls.AddRange(new Control[] { btAdd, btEdit, btClone, btDel, btRe, btPause, btOpen, btTerm, btLog });
 
         var opt = new FlowLayoutPanel(); opt.Dock = DockStyle.Bottom; opt.AutoSize = true; opt.Padding = new Padding(Ui.Px(10), 0, Ui.Px(6), Ui.Px(8));
-        ckAuto = new CheckBox(); ckAuto.Text = "Windows 시작 시 자동 실행"; ckAuto.AutoSize = true;
+        ckAuto = new CheckBox(); ckAuto.Text = "Start with Windows"; ckAuto.AutoSize = true;
         opt.Controls.Add(ckAuto);
         Controls.Add(lv); Controls.Add(bar); Controls.Add(opt);
 
@@ -905,7 +905,7 @@ sealed class MainForm : Form
         btRe.Click += delegate
         {
             Mount m = Selected(); if (m == null) return;
-            Core.StopMount(m, "수동 재연결"); m.Paused = false; m.RetryAt = DateTime.MinValue; Core.SetState(m, "offline", "수동 재연결");
+            Core.StopMount(m, "manual reconnect"); m.Paused = false; m.RetryAt = DateTime.MinValue; Core.SetState(m, "offline", "manual reconnect");
             RunTick();
         };
         btPause.Click += delegate { TogglePause(); };
@@ -914,7 +914,7 @@ sealed class MainForm : Form
         btLog.Click += delegate { ShowLog(); };
         ckAuto.Click += delegate
         {
-            try { Core.AutoStart = ckAuto.Checked; } catch (Exception ex) { Core.Log("자동 실행 설정 실패: " + ex.Message); }
+            try { Core.AutoStart = ckAuto.Checked; } catch (Exception ex) { Core.Log("Failed to set start with Windows: " + ex.Message); }
             ckAuto.Checked = Core.AutoStart;
         };
 
@@ -934,10 +934,10 @@ sealed class MainForm : Form
                 menu.Items.Add(it);
             }
             if (Core.Mounts.Count > 0) menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("연결 관리 열기", null, delegate { ShowMain(); });
-            menu.Items.Add("로그 보기", null, delegate { ShowLog(); });
-            menu.Items.Add("정보", null, delegate { Program.About(); });
-            menu.Items.Add("종료 (모든 드라이브 해제)", null, delegate { Quit(); });
+            menu.Items.Add("Open manager", null, delegate { ShowMain(); });
+            menu.Items.Add("View log", null, delegate { ShowLog(); });
+            menu.Items.Add("About", null, delegate { Program.About(); });
+            menu.Items.Add("Exit (unmount all drives)", null, delegate { Quit(); });
         };
 
         timer = new System.Windows.Forms.Timer(); timer.Interval = 1000;
@@ -960,9 +960,9 @@ sealed class MainForm : Form
     {
         if (m.Msg == 0x11 || (m.Msg == 0x16 && m.WParam != IntPtr.Zero))   // WM_QUERYENDSESSION, WM_ENDSESSION: 끄는 중에는 다시 연결하지 않는다
         {
-            if (!Core.Ending) { Core.Ending = true; timer.Stop(); Core.Log("Windows 종료 중: 다시 연결 멈춤"); }
+            if (!Core.Ending) { Core.Ending = true; timer.Stop(); Core.Log("Windows is shutting down: reconnect paused"); }
         }
-        else if (m.Msg == 0x16 && Core.Ending) { Core.Ending = false; timer.Start(); Core.Log("Windows 종료 취소: 다시 연결 재개"); }
+        else if (m.Msg == 0x16 && Core.Ending) { Core.Ending = false; timer.Start(); Core.Log("Windows shutdown canceled: reconnect resumed"); }
         if (m.Msg == WmShow) { if (m.WParam == (IntPtr)1) ShowLog(); else ShowMain(); return; }
         base.WndProc(ref m);
     }
@@ -976,9 +976,9 @@ sealed class MainForm : Form
     void Quit()
     {
         exiting = true; timer.Stop();
-        Core.StopAll("프로그램 종료");
+        Core.StopAll("program exit");
         tray.Visible = false;
-        Core.Log("==== SSH Drive 종료 ====");
+        Core.Log("==== SSH Drive exit ====");
         Application.Exit();
     }
 
@@ -986,7 +986,7 @@ sealed class MainForm : Form
     {
         if (busy || exiting) return;
         busy = true;
-        try { await Core.Tick(); } catch (Exception ex) { Core.Log("tick 오류: " + ex.Message); }
+        try { await Core.Tick(); } catch (Exception ex) { Core.Log("tick error: " + ex.Message); }
         busy = false;
         UpdateUi(false);
     }
@@ -1021,7 +1021,7 @@ sealed class MainForm : Form
         Mount m = Selected();
         btEdit.Enabled = btClone.Enabled = btDel.Enabled = btRe.Enabled = btPause.Enabled = btTerm.Enabled = m != null;
         btOpen.Enabled = m != null && m.State == "connected";
-        btPause.Text = m != null && (m.Paused || !m.Cfg.Enabled) ? "연결 사용" : "연결 끊기";
+        btPause.Text = m != null && (m.Paused || !m.Cfg.Enabled) ? "Enable" : "Disconnect";
     }
 
     void UpdateList()
@@ -1076,8 +1076,8 @@ sealed class MainForm : Form
     {
         Conn seed = existing != null ? existing.Clone() : null;
         string keep = existing != null && !clone ? existing.Drive : "";
-        if (clone) seed.Name = existing.Name + " 복사";
-        string title = existing == null ? "연결 추가" : clone ? "연결 복제" : "연결 편집";
+        if (clone) seed.Name = existing.Name + " copy";
+        string title = existing == null ? "Add connection" : clone ? "Duplicate connection" : "Edit connection";
         using (var dlg = new EditDialog(title, seed, keep, existing != null))
         {
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -1091,7 +1091,7 @@ sealed class MainForm : Form
     void Delete()
     {
         Mount m = Selected(); if (m == null) return;
-        if (MessageBox.Show(this, "'" + m.Cfg.Name + "' (" + m.Cfg.Drive + ") 연결을 삭제할까요?", "SSH Drive", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, "'" + m.Cfg.Name + "' (" + m.Cfg.Drive + ") - delete this connection?", "SSH Drive", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         var list = new List<Conn>();
         foreach (Conn c in Core.Conns()) if (c.Drive != m.Cfg.Drive) list.Add(c);
         Apply(list);
@@ -1133,7 +1133,7 @@ sealed class MainForm : Form
             }
             Process.Start(psi);
         }
-        catch (Exception ex) { MessageBox.Show("터미널을 열 수 없습니다: " + ex.Message, "SSH Drive"); }
+        catch (Exception ex) { MessageBox.Show("Cannot open terminal: " + ex.Message, "SSH Drive"); }
     }
 }
 
@@ -1170,8 +1170,8 @@ static class Program
     // 설정 > 앱 에서 제거할 때 실행된다(설치 프로그램이 등록). 실행 중인 SSH Drive 를 끝내고 흔적을 지운다.
     static void Uninstall()
     {
-        if (MessageBox.Show("SSH Drive 를 제거할까요?\n등록한 연결 정보도 함께 지워집니다.\n(WinFsp 와 SSHFS-Win 은 그대로 둡니다. 필요 없으면 설정 > 앱 에서 따로 제거하세요.)",
-            "SSH Drive 제거", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show("Uninstall SSH Drive?\nSaved connections will also be deleted.\n(WinFsp and SSHFS-Win stay installed. Remove them in Settings > Apps if you no longer need them.)",
+            "Uninstall SSH Drive", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         Core.Init();
         int me = Process.GetCurrentProcess().Id;
         foreach (Process p in Process.GetProcessesByName("SshDrive")) if (p.Id != me) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
@@ -1188,14 +1188,14 @@ static class Program
     public static void About()
     {
         MessageBox.Show("SSH Drive 1.0\n"
-            + "SSH 서버를 Windows 드라이브로 자동 연결합니다.\n"
+            + "Mount SSH servers as Windows drives and keep them connected.\n"
             + "https://github.com/Oakmura/ssh-drive\n\n"
-            + "GPLv3 라이선스로 배포됩니다. 다음 오픈소스를 사용합니다.\n\n"
+            + "Licensed under the GNU GPL v3. Uses the following open source software:\n\n"
             + "WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\n"
             + "https://github.com/winfsp/winfsp\n\n"
             + "SSHFS-Win\n"
             + "https://github.com/winfsp/sshfs-win",
-            "SSH Drive 정보", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            "About SSH Drive", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     [STAThread]
@@ -1226,7 +1226,7 @@ static class Program
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Core.Init(); Ui.Init();
-            Core.Log("==== SSH Drive 시작 (pid " + Process.GetCurrentProcess().Id + ") ====");
+            Core.Log("==== SSH Drive start (pid " + Process.GetCurrentProcess().Id + ") ====");
             Core.KillStale();
             Core.Reload(true);
             var main = new MainForm();
@@ -1259,7 +1259,7 @@ static class Shots
         Directory.CreateDirectory(outDir);
         Core.Reload(true);
         string[] states = { "connected", "connected", "offline", "paused", "error" };
-        string[] details = { "", "", "응답 없음 (꺼짐 또는 네트워크)", "", "마운트 시간 초과" };
+        string[] details = { "", "", "No response (server off or network down)", "", "Mount timed out" };
         int i = 0;
         foreach (Mount m in Core.Mounts.Values)
         {
@@ -1275,7 +1275,7 @@ static class Shots
 
         foreach (Mount m in Core.Mounts.Values)
         {
-            var dlg = new EditDialog("연결 편집", m.Cfg.Clone(), m.Cfg.Drive, true);
+            var dlg = new EditDialog("Edit connection", m.Cfg.Clone(), m.Cfg.Drive, true);
             Prep(dlg);
             Save(dlg, Path.Combine(outDir, "edit.png"));
             dlg.Dispose();
@@ -1284,16 +1284,16 @@ static class Shots
 
         string t0 = DateTime.Now.AddMinutes(-42).ToString("yyyy-MM-dd HH:mm:");
         File.WriteAllText(Core.LogPath, string.Join("\r\n", new string[] {
-            t0 + "01 ==== SSH Drive 시작 (pid 4120) ====",
-            t0 + "01 설정 로드: N: admin@nas.local, P: pi@192.168.0.50, R: root@10.0.0.20, T: dev@10.0.0.31, W: deploy@example.com",
-            t0 + "02 [N: home-nas] 응답 없음 → 연결 중 pid 5312",
-            t0 + "02 [P: raspberry-pi] 응답 없음 → 연결 중 pid 5340",
-            t0 + "03 [N: home-nas] 연결 중 → 연결됨 pid 5312",
-            t0 + "03 [P: raspberry-pi] 연결 중 → 연결됨 pid 5340",
-            t0 + "04 [W: web-server] 응답 없음 → 연결 중 pid 5388",
-            t0 + "34 [W: web-server] 연결 중 → 오류 마운트 시간 초과",
-            t0 + "51 [R: dev-board] sshfs 종료: 연결 끊김",
-            t0 + "51 [R: dev-board] 연결됨 → 응답 없음 연결 끊김",
+            t0 + "01 ==== SSH Drive start (pid 4120) ====",
+            t0 + "01 Settings loaded: N: admin@nas.local, P: pi@192.168.0.50, R: root@10.0.0.20, T: dev@10.0.0.31, W: deploy@example.com",
+            t0 + "02 [N: home-nas] Offline → Connecting pid 5312",
+            t0 + "02 [P: raspberry-pi] Offline → Connecting pid 5340",
+            t0 + "03 [N: home-nas] Connecting → Connected pid 5312",
+            t0 + "03 [P: raspberry-pi] Connecting → Connected pid 5340",
+            t0 + "04 [W: web-server] Offline → Connecting pid 5388",
+            t0 + "34 [W: web-server] Connecting → Error Mount timed out",
+            t0 + "51 [R: dev-board] sshfs exited: connection lost",
+            t0 + "51 [R: dev-board] Connected → Offline connection lost",
             "" }), new UTF8Encoding(false));
         var log = new LogForm();
         Prep(log);
