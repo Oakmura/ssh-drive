@@ -1,0 +1,108 @@
+# Builds SshDrive.exe and SshDriveSetup.exe on a GitHub-hosted Windows runner.
+#
+# Code signing (SignPath Foundation) turns on by itself once these are set in
+# Settings > Secrets and variables > Actions:
+#   secret   SIGNPATH_API_TOKEN
+#   variable SIGNPATH_ORGANIZATION_ID
+# Without them the workflow still builds and uploads unsigned files.
+#
+# The installer carries SshDrive.exe as an embedded resource, so signing runs in
+# two rounds: sign SshDrive.exe, pack it into the installer, then sign the installer.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # attach files to a draft release on tag builds
+  actions: read     # SignPath reads the uploaded artifacts
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+      SIGNPATH_PROJECT: ssh-drive
+      SIGNPATH_POLICY: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build SshDrive.exe
+        shell: cmd
+        run: build.bat app
+
+      - name: Upload unsigned SshDrive.exe
+        id: app-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: SshDrive-unsigned
+          path: build/SshDrive.exe
+
+      - name: Sign SshDrive.exe
+        if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build
+
+      - name: Build SshDriveSetup.exe
+        shell: cmd
+        run: build.bat setup
+
+      - name: Upload unsigned SshDriveSetup.exe
+        id: setup-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: SshDriveSetup-unsigned
+          path: build/SshDriveSetup.exe
+
+      - name: Sign SshDriveSetup.exe
+        if: env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.setup-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build
+
+      - name: Show signatures
+        shell: pwsh
+        run: |
+          Get-AuthenticodeSignature build\SshDrive.exe, build\SshDriveSetup.exe |
+            Format-Table Status, @{n='Signer';e={$_.SignerCertificate.Subject}}, Path -AutoSize
+
+      - name: Upload final files
+        uses: actions/upload-artifact@v7
+        with:
+          name: SshDrive-${{ github.sha }}
+          path: |
+            build/SshDrive.exe
+            build/SshDriveSetup.exe
+
+      - name: Attach installer to a draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "$tag" --notes ""
+          gh release upload "$tag" build/SshDriveSetup.exe --clobber
