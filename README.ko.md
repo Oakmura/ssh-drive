@@ -87,7 +87,9 @@ WinFsp, SSHFS-Win 공식 설치 파일을 `redist\` 에 내려받고 `build\SshD
 
 ## 후원
 
-SSH Drive 가 시간을 아껴 드렸다면 커피 한 잔으로 응원해 주세요. *(후원 링크 준비 중)*
+SSH Drive 가 시간을 아껴 드렸다면 Ko-fi 로 응원해 주세요. 후원은 선택이고, SSH Drive 는 계속 무료입니다.
+
+[![Ko-fi 로 후원하기](https://img.shields.io/badge/Ko--fi-Support%20SSH%20Drive-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/oakmura)
 
 ## 라이선스
 

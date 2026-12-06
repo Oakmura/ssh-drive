@@ -90,7 +90,9 @@ It downloads the official WinFsp and SSHFS-Win installers into `redist\` and pro
 
 ## Support
 
-If SSH Drive saves you time, a coffee is appreciated. *(donation link coming soon)*
+If SSH Drive saves you time, you can support it on Ko-fi. Completely optional — SSH Drive stays free.
+
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20SSH%20Drive-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/oakmura)
 
 ## License
 
