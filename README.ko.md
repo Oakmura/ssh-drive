@@ -85,6 +85,15 @@ Windows 10, 11 (깨끗한 Windows 11 VM 에서 설치, 연결, 탐색기, Everyt
 Windows 에 들어 있는 C# 컴파일러를 쓰므로 Visual Studio 나 SDK 가 필요 없습니다.
 WinFsp, SSHFS-Win 공식 설치 파일을 `redist\` 에 내려받고 `build\SshDrive.exe`, `build\SshDriveSetup.exe` 를 만듭니다.
 
+배포 파일은 GitHub Actions 가 GitHub 호스팅 Windows 러너에서 이 저장소 소스로 빌드합니다
+(`.github/workflows/build.yml`).
+
+## 개인정보
+
+SSH Drive 는 사용자가 추가한 서버하고만 통신합니다. 사용 통계를 보내지 않고, 업데이트 확인도 하지 않으며,
+사용자가 요청하지 않는 한 다른 네트워크 시스템으로 어떤 정보도 보내지 않습니다.
+연결 설정은 PC 안, `SshDrive.exe` 와 같은 폴더(쓸 수 없으면 `%APPDATA%\SshDrive`)에 저장하고, 비밀번호는 Windows DPAPI 로 현재 Windows 계정에 묶어 암호화합니다.
+
 ## 후원
 
 SSH Drive 가 시간을 아껴 드렸다면 Ko-fi 로 응원해 주세요. 후원은 선택이고, SSH Drive 는 계속 무료입니다.

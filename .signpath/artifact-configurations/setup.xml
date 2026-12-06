@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "setup": the GitHub artifact SshDriveSetup-unsigned (a zip holding SshDriveSetup.exe).
+     SshDrive.exe inside it is an embedded .NET resource, already signed in the "app" round. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="SshDriveSetup.exe" product-name="SSH Drive" product-version="1.0.0.0">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

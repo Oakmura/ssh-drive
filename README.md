@@ -88,6 +88,17 @@ It downloads the official WinFsp and SSHFS-Win installers into `redist\` and pro
 `screenshots.bat` regenerates the images in `docs/screenshots` from demo data in `docs/demo`
 (no real servers are contacted).
 
+Release files are built by GitHub Actions on a GitHub-hosted Windows runner
+(`.github/workflows/build.yml`), from the source in this repository.
+
+## Privacy
+
+SSH Drive talks only to the servers you add. It sends no telemetry, has no update check
+and does not transfer any information to other networked systems unless you ask it to.
+Connection settings stay on your PC, next to `SshDrive.exe` (or in `%APPDATA%\SshDrive`
+when that folder is not writable), with passwords encrypted by Windows DPAPI
+for your Windows account.
+
 ## Support
 
 If SSH Drive saves you time, you can support it on Ko-fi. Completely optional — SSH Drive stays free.
